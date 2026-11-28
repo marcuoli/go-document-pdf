@@ -52,6 +52,8 @@ img { width: 19mm; } p { margin: 0; } .copyright { font-size: 6.5pt; margin-top:
 // Opening precedes the contents on its own page and its headings are linked
 // from the contents. Introduction flows with the first body block. Closing
 // starts on a new page after the body without adding contents entries.
+// ClosingPageHTML supplies an inline HTML alternative with no running bands.
+// A caller may supply Closing or ClosingPageHTML.
 type Options struct {
 	Title, ContentsTitle, Introduction string
 	MarginTwips                        int
@@ -59,6 +61,7 @@ type Options struct {
 	HeaderImagePNG                     []byte
 	Footer                             *Footer
 	Opening, Closing                   []Section
+	ClosingPageHTML                    []byte
 }
 
 // Cover supplies the subtitle and two groups of metadata shown below the cover
@@ -101,6 +104,9 @@ func (d *Document) Source(options Options) publication.Source {
 	if d.err != nil {
 		return failedSource{d.err}
 	}
+	if len(options.Closing) != 0 && len(options.ClosingPageHTML) != 0 {
+		return failedSource{errors.New("report closing sections and closing page HTML are mutually exclusive")}
+	}
 	margin := options.MarginTwips
 	if margin == 0 {
 		margin = 1080
@@ -140,7 +146,11 @@ func (d *Document) Source(options Options) publication.Source {
 	if last := introduction + d.body.String(); last != "" || len(pages) == 0 {
 		pages = append(pages, htmlpdf.Page{HTML: htmlDocument(portableStyles, last)})
 	}
-	if closing, _ := sectionHTML(options.Closing, ""); closing != "" {
+	if len(options.ClosingPageHTML) != 0 {
+		pages = append(pages, htmlpdf.Page{
+			HTML: bytes.Clone(options.ClosingPageHTML), ExcludeFromOutline: true, OmitRunningBands: true,
+		})
+	} else if closing, _ := sectionHTML(options.Closing, ""); closing != "" {
 		pages = append(pages, htmlpdf.Page{HTML: htmlDocument(portableStyles, closing), ExcludeFromOutline: true})
 	}
 	return portableSource{pages: pages, layout: layout}
