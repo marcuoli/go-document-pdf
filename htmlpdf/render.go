@@ -32,10 +32,12 @@ func New(html []byte, options Options) publication.Source {
 }
 
 // Page supplies one inline HTML document, which may flow across several A4
-// pages. Set ExcludeFromOutline for navigation pages such as a custom contents.
+// pages. Set ExcludeFromOutline for custom navigation or closing pages.
+// OmitRunningBands suppresses the shared header and footer for this block.
 type Page struct {
 	HTML               []byte
 	ExcludeFromOutline bool
+	OmitRunningBands   bool
 }
 
 // Layout sets the shared A4 margins and optional inline cover and running bands.
@@ -87,7 +89,12 @@ func newLayout(pages []Page, layout Layout) engine.Document {
 			// The engine's data-document loader leaves InlineHTML unset.
 			content = engine.File(htmlData(page.HTML))
 		}
-		d.Pages = append(d.Pages, engine.Page{Source: content, IncludeInOutline: new(!page.ExcludeFromOutline)})
+		mapped := engine.Page{Source: content, IncludeInOutline: new(!page.ExcludeFromOutline)}
+		if page.OmitRunningBands {
+			mapped.Header = &engine.HeaderFooter{}
+			mapped.Footer = &engine.HeaderFooter{}
+		}
+		d.Pages = append(d.Pages, mapped)
 	}
 	return d
 }

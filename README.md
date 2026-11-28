@@ -61,7 +61,11 @@ to retain the original physical proportions.
 The structured contents follows the cover and any opening sections, and links
 to the opening and report headings. Use `Options.Opening` for introductory
 sections, `Document.PageBreak` to start a new body page, and `Options.Closing`
-for a separate closing page. Sections support paragraphs and external HTTP,
+for a separate closing page. To supply a designed final page, set
+`Options.ClosingPageHTML` to complete inline HTML instead of
+`Options.Closing`. This page starts separately and omits running headers,
+footers and the contents entry. Embed any needed artwork as data URLs.
+Sections support paragraphs and external HTTP,
 HTTPS and mail links.
 `SaveFromDOCX` verifies the published DOCX bytes staged for Word. The Office
 automation continues to use the shared Word adapter. Call `SavePortableFromDOCX`
