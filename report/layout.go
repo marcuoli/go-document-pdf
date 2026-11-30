@@ -40,6 +40,16 @@ body { margin: 0; font-family: "Times New Roman", serif; }
 .cover-meta p { margin: 0 0 1mm; } .cover-details { margin-bottom: 6mm; } .cover-details p { margin: 0; }
 .cover-rule { width: 8mm; height: 1mm; background: #ffc759; margin-bottom: 9mm; }`
 
+const portableCompactCoverStyles = `
+.cover-copy { top: 85mm; }
+.cover-heading { min-height: 0; }
+.cover-heading p:first-child { width: auto; }
+.cover-heading p { font-size: 20pt; line-height: 1.1; margin: 0 0 3mm; }
+.cover-meta { font-size: 8.5pt; line-height: 1.08; }
+.cover-meta p { margin: 0; }
+.cover-details { margin-bottom: 3mm; }
+.cover-rule { margin-bottom: 4mm; }`
+
 const portableFooterStyles = `body { margin: 0; font: 7.5pt "Times New Roman", serif; }
 table { width: 100%; table-layout: fixed; border-collapse: collapse; }
 td { padding: 0; vertical-align: top; }
@@ -67,12 +77,15 @@ type Options struct {
 // Cover supplies the subtitle and two groups of metadata shown below the cover
 // heading. LogoPNG and TrimPNG supply optional upper-left logo and trim artwork.
 // CenteredLogo adds an independent mark centered on the physical cover.
+// Compact uses smaller typography and tighter spacing for dense details. Its
+// copy begins 85 mm below the page top, so callers should place artwork above it.
 type Cover struct {
 	Subtitle          string
 	Details, Metadata []string
 	LogoPNG, TrimPNG  []byte
 	LogoAlt           string
 	CenteredLogo      *CoverLogo
+	Compact           bool
 }
 
 // CoverLogo places a second PNG in a caller-sized box. TopMM is measured
@@ -179,7 +192,11 @@ func coverHTML(title string, cover Cover) ([]byte, error) {
 <div class="cover-meta"><div class="cover-rule"></div><div class="cover-details">%s</div>%s</div></div></div>`,
 		imageHTML(cover.TrimPNG, ""), imageHTML(cover.LogoPNG, cover.LogoAlt), centered,
 		textHTML(title), textHTML(cover.Subtitle), paragraphs(cover.Details), paragraphs(cover.Metadata))
-	return htmlDocument(portableCoverStyles, markup), nil
+	styles := portableCoverStyles
+	if cover.Compact {
+		styles += portableCompactCoverStyles
+	}
+	return htmlDocument(styles, markup), nil
 }
 
 func centeredCoverLogoHTML(logo *CoverLogo) (string, error) {

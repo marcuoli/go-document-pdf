@@ -58,6 +58,10 @@ caller-supplied top position and maximum width and height in millimeters.
 The image is scaled to fit its bounds with its aspect ratio. After PNG
 resampling, pass the original pixel dimensions in AspectWidth and AspectHeight
 to retain the original physical proportions.
+Set `Cover.Compact` for dense cover details. This shortens the title block and
+reduces the type size and spacing. If supplied, centered artwork should fit above
+the compact text block, which starts 85 mm from the top of the A4 page.
+
 The structured contents follows the cover and any opening sections, and links
 to the opening and report headings. Use `Options.Opening` for introductory
 sections, `Document.PageBreak` to start a new body page, and `Options.Closing`
