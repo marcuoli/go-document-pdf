@@ -13,11 +13,12 @@ import (
 // Document accumulates report blocks. Its zero value is ready to use. The
 // builder is for a single writer. Source takes a snapshot for later rendering.
 type Document struct {
-	headings  []heading
-	body      strings.Builder
-	bodyParts []string
-	bookmarks []string
-	err       error
+	headings            []heading
+	body                strings.Builder
+	bodyParts           []string
+	bookmarks           []string
+	uniformTableHeaders bool
+	err                 error
 }
 
 type heading struct {
@@ -106,8 +107,58 @@ func (d *Document) paragraph(tag, class, text string) {
 
 // CodeTable appends a headed block of escaped monospaced text.
 func (d *Document) CodeTable(header, code string) {
-	fmt.Fprintf(&d.body, "<table><thead><tr><th>%s</th></tr></thead><tbody><tr><td><pre>%s</pre></td></tr></tbody></table>",
-		textHTML(header), textHTML(code))
+	d.CodeTableWithBodyStyle(header, code, CodeBodyStyle{})
+}
+
+// CodeBodyStyle controls code-table body text. Size uses half-points (12–144),
+// with zero inheriting the default. LetterSpacingTwips adds signed twips
+// between characters. Zero preserves the renderer's default spacing.
+type CodeBodyStyle struct {
+	Size               int
+	LetterSpacingTwips int
+}
+
+// CodeTableWithBodyStyle appends literal monospaced text. Styled tables allow
+// the renderer to paginate at line boundaries. The caption keeps its regular
+// header style. Invalid sizes fail when the source is written.
+func (d *Document) CodeTableWithBodyStyle(header, code string, style CodeBodyStyle) {
+	if d.err != nil {
+		return
+	}
+	if style.Size != 0 && (style.Size < 12 || style.Size > 144) {
+		d.err = fmt.Errorf("code table font size must be zero or 12 to 144 half points")
+		return
+	}
+	fmt.Fprintf(&d.body, "<table><thead><tr><th>%s</th></tr></thead><tbody>", textHTML(header))
+	if style == (CodeBodyStyle{}) {
+		fmt.Fprintf(&d.body, "<tr><td><pre>%s</pre></td></tr></tbody></table>", textHTML(code))
+		return
+	}
+	var typography strings.Builder
+	if style.Size != 0 {
+		fmt.Fprintf(&typography, "font-size:%.1fpt;", float64(style.Size)/2)
+	}
+	if style.LetterSpacingTwips != 0 {
+		fmt.Fprintf(&typography, "letter-spacing:%.2fpt;", float64(style.LetterSpacingTwips)/20)
+	}
+	rules := typography.String()
+	code = strings.ReplaceAll(strings.ReplaceAll(code, "\r\n", "\n"), "\r", "\n")
+	// A single very tall cell makes the renderer produce empty lead pages.
+	// Separate rows keep the outer rails and repeat the caption automatically.
+	for line := range strings.SplitSeq(strings.TrimSuffix(code, "\n"), "\n") {
+		if line == "" {
+			line = "\u00a0"
+		}
+		fmt.Fprintf(&d.body, "<tr class=\"code-line\"><td><pre style=\"%s\">%s</pre></td></tr>", rules, textHTML(line))
+	}
+	d.body.WriteString("</tbody></table>")
+}
+
+// UseUniformTableHeaders uses the report's standard 8-point table header
+// typography even when a table specifies a different font size for its body.
+// Call it before taking a Source snapshot.
+func (d *Document) UseUniformTableHeaders() {
+	d.uniformTableHeaders = true
 }
 
 // AddTable renders the shared Word table data using its column widths in

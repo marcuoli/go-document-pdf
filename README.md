@@ -32,6 +32,12 @@ Build a portable document with the same table and text-run types used by
 go-document-docx. The PDF package escapes the text, applies the selected
 column widths and renders links, the cover and running page bands.
 
+Use `CodeTableWithBodyStyle` to set a monospaced body size in half-points
+and optional letter spacing in twips while retaining the filename header.
+Styled code tables repeat that header as their lines flow over pages.
+Call `UseUniformTableHeaders` before taking the source snapshot to retain
+standard 8-point headers when individual tables change their body sizes.
+
 ```go
 var body report.Document
 body.BookmarkNext("Summary")

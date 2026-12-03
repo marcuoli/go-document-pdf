@@ -24,9 +24,12 @@ table { width: 100%; table-layout: fixed; border-collapse: collapse; margin-bott
 th, td { border: 0.5pt solid #000; padding: 1pt 2.5pt; vertical-align: middle; white-space: pre-wrap; overflow-wrap: break-word; }
 th { color: #fff; background-color: #000; text-align: left; }
 thead { display: table-header-group; }
+.code-line td { padding-top: 0; padding-bottom: 0; border-top: 0; border-bottom: 0; }
 a { color: #235865; }
 td.difference { background-color: #fff0d6; } td.unavailable { background-color: #f2f2f2; }
 pre { margin: 0; white-space: pre-wrap; overflow-wrap: break-word; font-size: 8pt; }`
+
+const uniformTableHeaderStyle = `th { font-size: 8pt; }`
 
 const portableCoverStyles = `@page { margin: 0; }
 body { margin: 0; font-family: "Times New Roman", serif; }
@@ -139,32 +142,36 @@ func (d *Document) Source(options Options) publication.Source {
 	if options.Footer != nil {
 		layout.FooterHTML = footerHTML(*options.Footer)
 	}
+	styles := portableStyles
+	if d.uniformTableHeaders {
+		styles += "\n" + uniformTableHeaderStyle
+	}
 	pages := make([]htmlpdf.Page, 0, 4+len(d.bodyParts))
 	opening, openingHeadings := sectionHTML(options.Opening, "portable-opening")
 	if opening != "" {
-		pages = append(pages, htmlpdf.Page{HTML: htmlDocument(portableStyles, opening)})
+		pages = append(pages, htmlpdf.Page{HTML: htmlDocument(styles, opening)})
 	}
 	if options.ContentsTitle != "" && len(openingHeadings)+len(d.headings) > 0 {
 		markup := d.contents(options.ContentsTitle, openingHeadings)
-		pages = append(pages, htmlpdf.Page{HTML: htmlDocument(portableStyles, markup), ExcludeFromOutline: true})
+		pages = append(pages, htmlpdf.Page{HTML: htmlDocument(styles, markup), ExcludeFromOutline: true})
 	}
 	var introduction string
 	if options.Introduction != "" {
 		introduction = "<p>" + textHTML(options.Introduction) + "</p>"
 	}
 	for _, part := range d.bodyParts {
-		pages = append(pages, htmlpdf.Page{HTML: htmlDocument(portableStyles, introduction+part)})
+		pages = append(pages, htmlpdf.Page{HTML: htmlDocument(styles, introduction+part)})
 		introduction = ""
 	}
 	if last := introduction + d.body.String(); last != "" || len(pages) == 0 {
-		pages = append(pages, htmlpdf.Page{HTML: htmlDocument(portableStyles, last)})
+		pages = append(pages, htmlpdf.Page{HTML: htmlDocument(styles, last)})
 	}
 	if len(options.ClosingPageHTML) != 0 {
 		pages = append(pages, htmlpdf.Page{
 			HTML: bytes.Clone(options.ClosingPageHTML), ExcludeFromOutline: true, OmitRunningBands: true,
 		})
 	} else if closing, _ := sectionHTML(options.Closing, ""); closing != "" {
-		pages = append(pages, htmlpdf.Page{HTML: htmlDocument(portableStyles, closing), ExcludeFromOutline: true})
+		pages = append(pages, htmlpdf.Page{HTML: htmlDocument(styles, closing), ExcludeFromOutline: true})
 	}
 	return portableSource{pages: pages, layout: layout}
 }
