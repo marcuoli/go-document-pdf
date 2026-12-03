@@ -4,6 +4,7 @@ package report
 import (
 	"fmt"
 	"html"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -112,7 +113,7 @@ func (d *Document) CodeTable(header, code string) {
 
 // CodeBodyStyle controls code-table body text. Size uses half-points (12–144),
 // with zero inheriting the default. LetterSpacingTwips adds signed twips
-// between characters. Zero preserves the renderer's default spacing.
+// between characters in the range -31680 to 31680. Zero inherits default spacing.
 type CodeBodyStyle struct {
 	Size               int
 	LetterSpacingTwips int
@@ -120,13 +121,17 @@ type CodeBodyStyle struct {
 
 // CodeTableWithBodyStyle appends literal monospaced text. Styled tables allow
 // the renderer to paginate at line boundaries. The caption keeps its regular
-// header style. Invalid sizes fail when the source is written.
+// header style. Invalid typography fails when the source is written.
 func (d *Document) CodeTableWithBodyStyle(header, code string, style CodeBodyStyle) {
 	if d.err != nil {
 		return
 	}
 	if style.Size != 0 && (style.Size < 12 || style.Size > 144) {
 		d.err = fmt.Errorf("code table font size must be zero or 12 to 144 half points")
+		return
+	}
+	if style.LetterSpacingTwips < -31680 || style.LetterSpacingTwips > 31680 {
+		d.err = fmt.Errorf("code table character spacing must fit signed twips")
 		return
 	}
 	fmt.Fprintf(&d.body, "<table><thead><tr><th>%s</th></tr></thead><tbody>", textHTML(header))
@@ -143,13 +148,16 @@ func (d *Document) CodeTableWithBodyStyle(header, code string, style CodeBodySty
 	}
 	rules := typography.String()
 	code = strings.ReplaceAll(strings.ReplaceAll(code, "\r\n", "\n"), "\r", "\n")
-	// A single very tall cell makes the renderer produce empty lead pages.
-	// Separate rows keep the outer rails and repeat the caption automatically.
-	for line := range strings.SplitSeq(strings.TrimSuffix(code, "\n"), "\n") {
+	// Moderate-size rows let the table flow across pages without the
+	// renderer displacing a very tall cell or dozens of tiny adjacent rows.
+	lines := strings.Split(code, "\n")
+	for index, line := range lines {
 		if line == "" {
-			line = "\u00a0"
+			lines[index] = "\u00a0"
 		}
-		fmt.Fprintf(&d.body, "<tr class=\"code-line\"><td><pre style=\"%s\">%s</pre></td></tr>", rules, textHTML(line))
+	}
+	for group := range slices.Chunk(lines, 24) {
+		fmt.Fprintf(&d.body, "<tr class=\"code-line\"><td><pre style=\"%s\">%s</pre></td></tr>", rules, textHTML(strings.Join(group, "\n")))
 	}
 	d.body.WriteString("</tbody></table>")
 }

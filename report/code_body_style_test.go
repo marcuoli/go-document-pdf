@@ -13,11 +13,9 @@ func TestCodeTableBodyStyleKeepsLiteralAndHeader(t *testing.T) {
 	d.CodeTableWithBodyStyle("literal <file>", "A&  B\nC<D", CodeBodyStyle{Size: 14, LetterSpacingTwips: -9})
 	d.CodeTable("default", "A&  B\nC<D")
 	body := d.body.String()
-	styled := "<th>literal &lt;file&gt;</th></tr></thead><tbody><tr class=\"code-line\"><td><pre style=\"font-size:7.0pt;letter-spacing:-0.45pt;\">A&amp;  B</pre></td></tr>"
-	next := "<tr class=\"code-line\"><td><pre style=\"font-size:7.0pt;letter-spacing:-0.45pt;\">C&lt;D</pre></td></tr>"
+	styled := "<th>literal &lt;file&gt;</th></tr></thead><tbody><tr class=\"code-line\"><td><pre style=\"font-size:7.0pt;letter-spacing:-0.45pt;\">A&amp;  B<br>C&lt;D</pre></td></tr>"
 	standard := "<th>default</th></tr></thead><tbody><tr><td><pre>A&amp;  B<br>C&lt;D</pre>"
-	if !strings.Contains(body, styled+next) || !strings.Contains(body, standard) {
-
+	if !strings.Contains(body, styled) || !strings.Contains(body, standard) {
 		t.Fatalf("unexpected table markup: %s", body)
 	}
 	var out bytes.Buffer
@@ -45,11 +43,24 @@ func TestUniformTableHeadersKeepBodySizes(t *testing.T) {
 	}
 }
 
-func TestCodeBodyStyleRejectsInvalidSize(t *testing.T) {
+func TestCodeBodyStyleRejectsInvalidTypography(t *testing.T) {
+	for _, style := range []CodeBodyStyle{{Size: 11}, {LetterSpacingTwips: -31681}, {LetterSpacingTwips: 31681}} {
+		var d Document
+		d.CodeTableWithBodyStyle("file", "literal", style)
+		var out bytes.Buffer
+		if err := d.Source(Options{}).Write(t.Context(), &out); err == nil || out.Len() != 0 {
+			t.Fatalf("invalid body typography emitted bytes: %v", err)
+		}
+	}
+}
+
+func TestStyledCodeSplitsLongRowsPreservingBlankLines(t *testing.T) {
 	var d Document
-	d.CodeTableWithBodyStyle("file", "literal", CodeBodyStyle{Size: 11})
-	var out bytes.Buffer
-	if err := d.Source(Options{}).Write(t.Context(), &out); err == nil || out.Len() != 0 {
-		t.Fatalf("invalid body size emitted bytes: %v", err)
+	d.CodeTableWithBodyStyle("response", strings.Repeat("a\r\n", 48)+"\r\n", CodeBodyStyle{Size: 14})
+	body := d.body.String()
+	if strings.Count(body, "<tr class=\"code-line\">") != 3 ||
+		!strings.Contains(body, "\u00a0<br>\u00a0</pre>") ||
+		strings.Contains(body, "\r") {
+		t.Fatal("styled code lost line boundaries or kept carriage returns")
 	}
 }
