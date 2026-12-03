@@ -156,7 +156,14 @@ func (d *Document) CodeTableWithBodyStyle(header, code string, style CodeBodySty
 			lines[index] = "\u00a0"
 		}
 	}
-	for group := range slices.Chunk(lines, 24) {
+	// Bound each row to about 200 points at normal line height, even
+	// when callers use the largest permitted font size.
+	halfPoints := style.Size
+	if halfPoints == 0 {
+		halfPoints = 16
+	}
+	linesPerRow := min(24, 336/halfPoints)
+	for group := range slices.Chunk(lines, linesPerRow) {
 		fmt.Fprintf(&d.body, "<tr class=\"code-line\"><td><pre style=\"%s\">%s</pre></td></tr>", rules, textHTML(strings.Join(group, "\n")))
 	}
 	d.body.WriteString("</tbody></table>")

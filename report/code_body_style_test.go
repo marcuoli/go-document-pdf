@@ -2,10 +2,12 @@ package report
 
 import (
 	"bytes"
+	"fmt"
 	"strings"
 	"testing"
 
 	"github.com/marcuoli/go-document-docx/document"
+	"github.com/pdfcpu/pdfcpu/pkg/api"
 )
 
 func TestCodeTableBodyStyleKeepsLiteralAndHeader(t *testing.T) {
@@ -62,5 +64,22 @@ func TestStyledCodeSplitsLongRowsPreservingBlankLines(t *testing.T) {
 		!strings.Contains(body, "\u00a0<br>\u00a0</pre>") ||
 		strings.Contains(body, "\r") {
 		t.Fatal("styled code lost line boundaries or kept carriage returns")
+	}
+}
+
+func TestStyledCodeLargestFontDoesNotPushOversizedRow(t *testing.T) {
+	var d Document
+	var code strings.Builder
+	for i := 1; i <= 25; i++ {
+		fmt.Fprintf(&code, "Line %02d\n", i)
+	}
+	d.CodeTableWithBodyStyle("Example", code.String(), CodeBodyStyle{Size: 144})
+	var out bytes.Buffer
+	if err := d.Source(Options{}).Write(t.Context(), &out); err != nil {
+		t.Fatal(err)
+	}
+	count, err := api.PageCount(t.Context(), bytes.NewReader(out.Bytes()), nil)
+	if err != nil || count < 2 || count > 6 {
+		t.Fatalf("large-font pagination rendered %d pages: %v", count, err)
 	}
 }
