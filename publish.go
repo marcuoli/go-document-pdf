@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"path/filepath"
 	"runtime"
 
 	"github.com/marcuoli/go-document-docx/publication"
@@ -45,8 +46,23 @@ var ErrNoRenderer = errors.New("no PDF renderer supplied for this platform")
 // A conversion error after the native exporter starts writing is returned to
 // the caller. Both backends share one destination transaction.
 func Save(ctx context.Context, path string, overwrite bool, sources Sources) (Receipt, error) {
+	return SaveWithMetadata(ctx, path, overwrite, sources, Metadata{})
+}
+
+// SaveWithMetadata atomically publishes a PDF using Save's renderer selection.
+// When metadata is supplied, it updates the selected renderer's unsigned,
+// unencrypted PDF before any output is installed.
+func SaveWithMetadata(ctx context.Context, path string, overwrite bool, sources Sources, metadata Metadata) (Receipt, error) {
+	properties, err := metadata.properties()
+	if err != nil {
+		return Receipt{}, err
+	}
 	source := &selectedSource{sources: sources, preferWord: runtime.GOOS == "windows"}
-	receipt, err := publication.Save(ctx, path, overwrite, source)
+	var producer publication.Source = source
+	if len(properties) > 0 {
+		producer = metadataSource{source: source, directory: filepath.Dir(path), properties: properties}
+	}
+	receipt, err := publication.Save(ctx, path, overwrite, producer)
 	result := Receipt{Receipt: receipt}
 	if receipt.Installed {
 		result.Backend = source.backend

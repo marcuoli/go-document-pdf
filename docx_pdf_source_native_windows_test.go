@@ -42,7 +42,7 @@ func TestNativeWordPDFOmitsScreenTipsAfterFieldRefresh(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	result, err := SaveFromDOCX(ctx, output, input, receipt, nil, false)
+	result, err := SaveFromDOCXWithMetadata(ctx, output, input, receipt, nil, false, fixtureMetadata)
 	if err != nil || result.Backend != Word || !result.Installed {
 		t.Fatalf("expected native Word PDF: %+v, %v", result, err)
 	}
@@ -59,6 +59,7 @@ func TestNativeWordPDFOmitsScreenTipsAfterFieldRefresh(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	assertFixtureMetadata(t, pdf)
 	if err := pdf.EnsurePageCount(); err != nil {
 		t.Fatal(err)
 	}

@@ -26,6 +26,37 @@ The package uses gowkhtmltopdf for HTML layout and the shared document publicati
 transaction for installation. The Word adapter is supplied by the caller so the
 existing DOCX Word SDK can own all Office automation.
 
+## PDF file properties
+
+Set PDF file properties with the same renderer selection and atomic publication
+as the corresponding existing entry points.
+
+~~~go
+receipt, err := pdf.SaveWithMetadata(ctx, "report.pdf", false, pdf.Sources{
+    PortablePDF: source,
+}, pdf.Metadata{
+    Title:          "Assessment report",
+    Author:         "Report author",
+    Subject:        "Assessment results",
+    Keywords:       "assessment, database",
+    LastModifiedBy: "Report reviewer",
+    Created:        createdAt,
+    Modified:       modifiedAt,
+})
+~~~
+
+Use SaveFromDOCXWithMetadata or SavePortableFromDOCXWithMetadata when the input
+is a finalized DOCX. Each takes Metadata as the last argument. These forms keep
+the existing renderer and DOCX receipt behavior.
+
+Empty fields preserve renderer properties. Title, author, subject, keywords and
+dates are available through PDF Info and XMP. Dates use UTC at whole-second
+precision. LastModifiedBy is a custom XMP property in pdf.MetadataNamespace. A
+viewer needs XMP support to display it. The renderer supplies PDF Creator and
+Producer. Metadata is applied before atomic publication and requires unsigned,
+unencrypted renderer output.
+
+
 ## Structured reports
 
 Build a portable document with the same table and text-run types used by

@@ -20,7 +20,7 @@ import (
 // Other hosts use portable, as does Windows if Word is unavailable before
 // writing. The input and output paths must be distinct.
 func SaveFromDOCX(ctx context.Context, outputPath, docxPath string, receipt publication.Receipt, portable publication.Source, overwrite bool) (Receipt, error) {
-	return saveFromDOCX(ctx, outputPath, docxPath, receipt, portable, overwrite, true)
+	return SaveFromDOCXWithMetadata(ctx, outputPath, docxPath, receipt, portable, overwrite, Metadata{})
 }
 
 // SavePortableFromDOCX publishes the portable PDF without invoking Word.
@@ -28,10 +28,22 @@ func SaveFromDOCX(ctx context.Context, outputPath, docxPath string, receipt publ
 // report sources verify the DOCX receipt when staging its embedded fonts.
 // The input and output paths must be distinct.
 func SavePortableFromDOCX(ctx context.Context, outputPath, docxPath string, receipt publication.Receipt, portable publication.Source, overwrite bool) (Receipt, error) {
-	return saveFromDOCX(ctx, outputPath, docxPath, receipt, portable, overwrite, false)
+	return SavePortableFromDOCXWithMetadata(ctx, outputPath, docxPath, receipt, portable, overwrite, Metadata{})
 }
 
-func saveFromDOCX(ctx context.Context, outputPath, docxPath string, receipt publication.Receipt, portable publication.Source, overwrite, preferWord bool) (Receipt, error) {
+// SaveFromDOCXWithMetadata adds file properties to the PDF produced by
+// SaveFromDOCX, preserving the DOCX receipt check and native fallback.
+func SaveFromDOCXWithMetadata(ctx context.Context, outputPath, docxPath string, receipt publication.Receipt, portable publication.Source, overwrite bool, metadata Metadata) (Receipt, error) {
+	return saveFromDOCX(ctx, outputPath, docxPath, receipt, portable, overwrite, true, metadata)
+}
+
+// SavePortableFromDOCXWithMetadata adds file properties to the PDF produced
+// by SavePortableFromDOCX, without invoking desktop Word.
+func SavePortableFromDOCXWithMetadata(ctx context.Context, outputPath, docxPath string, receipt publication.Receipt, portable publication.Source, overwrite bool, metadata Metadata) (Receipt, error) {
+	return saveFromDOCX(ctx, outputPath, docxPath, receipt, portable, overwrite, false, metadata)
+}
+
+func saveFromDOCX(ctx context.Context, outputPath, docxPath string, receipt publication.Receipt, portable publication.Source, overwrite, preferWord bool, metadata Metadata) (Receipt, error) {
 	output, err := filepath.Abs(outputPath)
 	if err != nil {
 		return Receipt{}, err
@@ -59,7 +71,7 @@ func saveFromDOCX(ctx context.Context, outputPath, docxPath string, receipt publ
 	if portable != nil {
 		sources.PortablePDF = portableDOCX{Source: portable, document: document, directory: directory}
 	}
-	return Save(ctx, output, overwrite, sources)
+	return SaveWithMetadata(ctx, output, overwrite, sources, metadata)
 }
 
 var errDOCXDestination = errors.New("PDF output must differ from the DOCX input")
