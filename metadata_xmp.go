@@ -96,6 +96,7 @@ func mergeXMP(existing []byte, properties []metadataProperty) ([]byte, error) {
 		setXMPText(element, property.value)
 	}
 	doc.WriteSettings.CanonicalText = true
+	doc.WriteSettings.CanonicalAttrVal = true
 	return doc.WriteToBytes()
 }
 

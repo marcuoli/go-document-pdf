@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha512"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -247,6 +248,17 @@ func TestMetadataPublishFailurePreservesDestination(t *testing.T) {
 	if err == nil || result.Installed {
 		t.Fatalf("invalid XML metadata was accepted: %+v %v", result, err)
 	}
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	sources.PortablePDF = sourceFunc(func(_ context.Context, w io.Writer) error {
+		_, err := io.WriteString(w, "partial PDF")
+		cancel()
+		return err
+	})
+	result, err = SaveWithMetadata(ctx, path, true, sources, Metadata{Title: "Report"})
+	if !errors.Is(err, context.Canceled) || result.Installed {
+		t.Fatalf("metadata publication continued after cancellation: %+v %v", result, err)
+	}
 	actual, err := os.ReadFile(path)
 	entries, entriesErr := os.ReadDir(filepath.Dir(path))
 	if err != nil || entriesErr != nil || string(actual) != "previous report" || len(entries) != 1 {
@@ -259,7 +271,7 @@ func TestXMPKeepsOtherPropertiesAndUsesNamespaceIdentity(t *testing.T) {
 	existing := []byte("<m:xmpmeta xmlns:m=\"adobe:ns:meta/\"><r:RDF xmlns:r=\"" + rdfNamespace +
 		"\"><r:Description r:about=\"\" xmlns:alt=\"" + propertyNamespaces["dc"] +
 		"\" xmlns:custom=\"urn:example:custom\" xmlns:p=\"" + propertyNamespaces["pdf"] +
-		"\" p:Keywords=\"old\" custom:LastModifiedBy=\"Keep custom\" custom:title=\"Keep title\">" +
+		"\" p:Keywords=\"old\" custom:LastModifiedBy=\"Keep custom\" custom:title=\"Keep title\" custom:note=\"Line one&#xA;Line two&#x9;value\">" +
 		"<alt:title><r:Alt><r:li xml:lang=\"x-default\">Old title</r:li></r:Alt></alt:title>" +
 		"<p:Producer>Keep renderer</p:Producer></r:Description>" +
 		"<r:Description r:about=\"urn:example:asset\" xmlns:alt=\"" + propertyNamespaces["dc"] +
@@ -284,6 +296,8 @@ func TestXMPKeepsOtherPropertiesAndUsesNamespaceIdentity(t *testing.T) {
 	if document.SelectAttr("p:Keywords") != nil || document.SelectElement("alt:title") != nil ||
 		document.SelectAttrValue("custom:LastModifiedBy", "") != "Keep custom" ||
 		document.SelectAttrValue("custom:title", "") != "Keep title" ||
+		document.SelectAttrValue("custom:note", "") != "Line one\nLine two\tvalue" ||
+		!bytes.Contains(result, []byte("Line one&#xA;Line two&#x9;value")) ||
 		document.SelectElement("p:Producer").Text() != "Keep renderer" ||
 		descriptions[1].SelectElement("alt:title").Text() != "Keep asset title" {
 		t.Fatalf("incorrect XMP merge: %s", result)
