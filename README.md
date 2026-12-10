@@ -4,6 +4,9 @@ Publish a PDF from a native Windows Word export source or a portable Go renderer
 The caller supplies content and artwork. The package selects the renderer. PDF publication is independent of
 DOCX field refresh.
 
+The module and release builds require Go 1.27.5. The selected go-atomicfile
+release sets the same source compatibility floor for this dependency graph.
+
 ```go
 source := htmlpdf.New([]byte("<h1>Report</h1><p>Assessment results</p>"),
     htmlpdf.Options{Title: "Report", ContentsTitle: "Contents"})
