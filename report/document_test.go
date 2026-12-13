@@ -67,6 +67,9 @@ func TestInvalidTableLeavesOutputUntouched(t *testing.T) {
 		{},
 		{Headers: []string{"Name"}, Widths: []int{0}},
 		{Headers: []string{"Name"}, Widths: []int{1000}, Rows: [][]document.Cell{{}}},
+		{Headers: []string{"Name"}, Widths: []int{1000}, HeaderFontSize: -1},
+		{Headers: []string{"Name"}, Widths: []int{1000}, HeaderFontSize: 11},
+		{Headers: []string{"Name"}, Widths: []int{1000}, HeaderFontSize: 145},
 	} {
 		var d Document
 		d.AddTable(table)

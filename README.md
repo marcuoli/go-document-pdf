@@ -71,6 +71,9 @@ and optional letter spacing in twips while retaining the filename header.
 Styled code tables repeat that header as their lines flow over pages.
 Call `UseUniformTableHeaders` before taking the source snapshot to retain
 standard 8-point headers when individual tables change their body sizes.
+For a regular table, set `document.Table.HeaderFontSize` to override just its
+headers. Sizes are in half-points, so `12` gives 6 points and `0` keeps the
+existing header sizing behavior.
 
 ```go
 var body report.Document

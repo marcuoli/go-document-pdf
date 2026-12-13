@@ -178,7 +178,8 @@ func (d *Document) UseUniformTableHeaders() {
 
 // AddTable renders the shared Word table data using its column widths in
 // twips. Cell text, colors, emphasis, tones and internal links are portable.
-// Invalid table dimensions produce an error when the source is written.
+// HeaderFontSize can override the header text size for this table.
+// Invalid table dimensions or header sizes produce an error when the source is written.
 func (d *Document) AddTable(table document.Table) {
 	if d.err != nil {
 		return
@@ -186,6 +187,14 @@ func (d *Document) AddTable(table document.Table) {
 	if len(table.Headers) == 0 || len(table.Widths) != len(table.Headers) {
 		d.err = fmt.Errorf("PDF table requires one width per column")
 		return
+	}
+	headerSizeStyle := ""
+	if size := table.HeaderFontSize; size != 0 {
+		if size < 12 || size > 144 {
+			d.err = fmt.Errorf("PDF table header font size must be 12..144 half-points")
+			return
+		}
+		headerSizeStyle = fmt.Sprintf(";font-size:%.1fpt", float64(size)/2)
 	}
 	var width float64
 	for _, column := range table.Widths {
@@ -202,8 +211,8 @@ func (d *Document) AddTable(table document.Table) {
 	d.body.WriteString(`"><thead><tr>`)
 	// The renderer resolves fixed-layout column hints from the first row.
 	for index, header := range table.Headers {
-		fmt.Fprintf(&d.body, `<th style="width:%.4f%%">%s</th>`,
-			100*float64(table.Widths[index])/width, textHTML(header))
+		fmt.Fprintf(&d.body, `<th style="width:%.4f%%%s">%s</th>`,
+			100*float64(table.Widths[index])/width, headerSizeStyle, textHTML(header))
 	}
 	d.body.WriteString("</tr></thead><tbody>")
 	for _, row := range table.Rows {

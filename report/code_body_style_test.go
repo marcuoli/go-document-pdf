@@ -29,6 +29,11 @@ func TestCodeTableBodyStyleKeepsLiteralAndHeader(t *testing.T) {
 func TestUniformTableHeadersKeepBodySizes(t *testing.T) {
 	var d Document
 	d.AddTable(document.Table{Headers: []string{"Label"}, Widths: []int{2000}, Rows: [][]document.Cell{{{Text: "Value"}}}, FontSize: 30})
+	d.AddTable(document.Table{
+		Headers: []string{"Small & scoped", "Second"}, Widths: []int{1000, 3000},
+		Rows:     [][]document.Cell{{{Text: "Value"}, {Text: "Same body"}}},
+		FontSize: 30, HeaderFontSize: 12,
+	})
 	d.CodeTableWithBodyStyle("Filename", "literal", CodeBodyStyle{Size: 14})
 	original := d.Source(Options{}).(portableSource)
 	d.UseUniformTableHeaders()
@@ -39,8 +44,14 @@ func TestUniformTableHeadersKeepBodySizes(t *testing.T) {
 	}{{original, false}, {uniform, true}} {
 		markup := string(tc.source.pages[0].HTML)
 		if strings.Contains(markup, uniformTableHeaderStyle) != tc.uniform ||
-			!strings.Contains(markup, ";font-size:15.0pt") || !strings.Contains(markup, "font-size:7.0pt;") {
+			strings.Count(markup, ";font-size:15.0pt") != 2 || !strings.Contains(markup, "font-size:7.0pt;") {
 			t.Fatalf("header policy changed table body typography: %s", markup)
+		}
+		if !strings.Contains(markup, `<th style="width:100.0000%">Label</th>`) ||
+			!strings.Contains(markup, `<th style="width:25.0000%;font-size:6.0pt">Small &amp; scoped</th>`) ||
+			!strings.Contains(markup, `<th style="width:75.0000%;font-size:6.0pt">Second</th>`) ||
+			strings.Count(markup, ";font-size:6.0pt") != 2 {
+			t.Fatalf("explicit header size changed the wrong headings: %s", markup)
 		}
 	}
 }
