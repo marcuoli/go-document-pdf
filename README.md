@@ -105,6 +105,10 @@ Set `Cover.Compact` for dense cover details. This shortens the title block and
 reduces the type size and spacing. If supplied, centered artwork should fit above
 the compact text block, which starts 85 mm from the top of the A4 page.
 
+Use `Document.ParagraphRunsWithLayout` for literal colored runs with a left
+indent, extra space after the paragraph, or keep-with-next behavior. Layout
+distances use twips and default to the existing paragraph spacing.
+
 The structured contents follows the cover and any opening sections, and links
 to the opening and report headings. Use `Options.Opening` for introductory
 sections, `Document.PageBreak` to start a new body page, and `Options.Closing`

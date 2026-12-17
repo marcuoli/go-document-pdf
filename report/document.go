@@ -19,6 +19,7 @@ type Document struct {
 	bodyParts           []string
 	bookmarks           []string
 	uniformTableHeaders bool
+	maxParagraphIndent  int
 	err                 error
 }
 
@@ -77,17 +78,47 @@ func (d *Document) ParagraphWithNext(text string) {
 
 // ParagraphRuns appends a paragraph made of individually colored text runs.
 func (d *Document) ParagraphRuns(runs ...document.ParagraphRun) {
-	d.openParagraph("p", "")
+	d.ParagraphRunsWithLayout(document.ParagraphLayout{}, runs...)
+}
+
+// ParagraphRunsWithLayout appends literal colored runs with paragraph-wide
+// formatting. Distances are in twips and zero keeps the default spacing.
+// Invalid formatting is reported when the resulting source is written.
+func (d *Document) ParagraphRunsWithLayout(layout document.ParagraphLayout, runs ...document.ParagraphRun) {
+	if d.err != nil {
+		return
+	}
+	if err := layout.Validate(); err != nil {
+		d.err = err
+		return
+	}
+	d.maxParagraphIndent = max(d.maxParagraphIndent, layout.LeftIndentTwips)
+	class := ""
+	if layout.KeepNext {
+		class = "lead"
+	}
+	var style strings.Builder
+	if indent := layout.LeftIndentTwips; indent != 0 {
+		fmt.Fprintf(&style, "margin-left:%.2fpt;", float64(indent)/20)
+	}
+	if extra := layout.ExtraAfterTwips; extra != 0 {
+		// The shared body stylesheet sets the default after-spacing to 5 pt.
+		fmt.Fprintf(&style, "margin-bottom:%.2fpt;", 5+float64(extra)/20)
+	}
+	d.openParagraph("p", class, style.String())
 	for _, run := range runs {
 		d.run(run.Text, run.TextColor, false)
 	}
 	d.body.WriteString("</p>")
 }
 
-func (d *Document) openParagraph(tag, class string) {
+func (d *Document) openParagraph(tag, class, style string) {
 	d.body.WriteString("<" + tag)
 	if class != "" {
 		d.body.WriteString(` class="` + class + `"`)
+	}
+	if style != "" {
+		d.body.WriteString(` style="` + style + `"`)
 	}
 	if len(d.bookmarks) == 0 {
 		d.body.WriteString(">")
@@ -101,7 +132,7 @@ func (d *Document) openParagraph(tag, class string) {
 }
 
 func (d *Document) paragraph(tag, class, text string) {
-	d.openParagraph(tag, class)
+	d.openParagraph(tag, class, "")
 	d.body.WriteString(textHTML(text))
 	d.body.WriteString("</" + tag + ">")
 }

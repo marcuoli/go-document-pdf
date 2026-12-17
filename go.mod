@@ -5,7 +5,7 @@ go 1.27.5
 require (
 	github.com/beevik/etree v1.8.1
 	github.com/chinmay-sawant/gowkhtmltopdf v0.3.0
-	github.com/marcuoli/go-document-docx v0.22.1
+	github.com/marcuoli/go-document-docx v0.23.0
 	github.com/pdfcpu/pdfcpu v0.16.4
 )
 

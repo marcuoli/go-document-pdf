@@ -128,6 +128,9 @@ func (d *Document) Source(options Options) publication.Source {
 		margin = 1080
 	}
 	layout := htmlpdf.Layout{Title: options.Title, MarginMM: float64(margin) * 25.4 / 1440, FooterSpacingMM: 10}
+	if d.maxParagraphIndent > 0 && float64(d.maxParagraphIndent) >= (210-2*layout.MarginMM)*1440/25.4 {
+		return failedSource{errors.New("paragraph indent leaves no space for the body text")}
+	}
 	if options.Cover != nil {
 		cover, err := coverHTML(options.Title, *options.Cover)
 		if err != nil {

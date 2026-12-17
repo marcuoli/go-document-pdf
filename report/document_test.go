@@ -96,3 +96,39 @@ func syntheticPNG(t *testing.T) []byte {
 	}
 	return pngBytes.Bytes()
 }
+
+func TestParagraphRunsWithLayout(t *testing.T) {
+	var d Document
+	d.BookmarkNext("Result")
+	d.ParagraphRunsWithLayout(document.ParagraphLayout{
+		LeftIndentTwips: 320, ExtraAfterTwips: 160, KeepNext: true,
+	}, document.ParagraphRun{Text: "Check <&>", TextColor: "008000"})
+	d.ParagraphRuns(document.ParagraphRun{Text: "Plain"})
+	markup := d.body.String()
+	for _, want := range []string{
+		`<p class="lead" style="margin-left:16.00pt;margin-bottom:13.00pt;" id="result">`,
+		`<span style="color:#008000">Check &lt;&amp;&gt;</span>`,
+		`<p>Plain</p>`,
+	} {
+		if !strings.Contains(markup, want) {
+			t.Errorf("missing %q in %q", want, markup)
+		}
+	}
+	var pdf bytes.Buffer
+	if err := d.Source(Options{}).Write(t.Context(), &pdf); err != nil || !bytes.HasPrefix(pdf.Bytes(), []byte("%PDF-")) {
+		t.Fatalf("styled paragraph did not render: %v", err)
+	}
+}
+
+func TestParagraphLayoutRejectsInvalidDistances(t *testing.T) {
+	for _, layout := range []document.ParagraphLayout{
+		{LeftIndentTwips: -1}, {ExtraAfterTwips: 31680}, {LeftIndentTwips: 31680},
+	} {
+		var d Document
+		d.ParagraphRunsWithLayout(layout, document.ParagraphRun{Text: "unrenderable"})
+		var out bytes.Buffer
+		if err := d.Source(Options{}).Write(t.Context(), &out); err == nil || out.Len() != 0 {
+			t.Fatalf("layout %+v: err=%v, %d bytes", layout, err, out.Len())
+		}
+	}
+}
