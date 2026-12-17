@@ -12,6 +12,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/marcuoli/go-document-docx/document"
 	"github.com/marcuoli/go-document-docx/publication"
 	"github.com/marcuoli/go-document-pdf/htmlpdf"
 )
@@ -26,6 +27,7 @@ th { color: #fff; background-color: #000; text-align: left; }
 thead { display: table-header-group; }
 .code-line td { padding-top: 0; padding-bottom: 0; border-top: 0; border-bottom: 0; }
 a { color: #235865; }
+td.band { background-color: #` + document.RowBandFill + `; }
 td.difference { background-color: #fff0d6; } td.unavailable { background-color: #f2f2f2; }
 pre { margin: 0; white-space: pre-wrap; overflow-wrap: break-word; font-size: 8pt; }`
 

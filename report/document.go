@@ -219,6 +219,10 @@ func (d *Document) AddTable(table document.Table) {
 		d.err = fmt.Errorf("PDF table requires one width per column")
 		return
 	}
+	if len(table.RowBands) != 0 && len(table.RowBands) != len(table.Rows) {
+		d.err = fmt.Errorf("PDF table row bands must match body rows")
+		return
+	}
 	headerSizeStyle := ""
 	if size := table.HeaderFontSize; size != 0 {
 		if size < 12 || size > 144 {
@@ -246,24 +250,29 @@ func (d *Document) AddTable(table document.Table) {
 			100*float64(table.Widths[index])/width, headerSizeStyle, textHTML(header))
 	}
 	d.body.WriteString("</tr></thead><tbody>")
-	for _, row := range table.Rows {
+	for index, row := range table.Rows {
 		if len(row) != len(table.Headers) {
 			d.err = fmt.Errorf("PDF table row does not match its header")
 			return
 		}
 		d.body.WriteString("<tr>")
 		for _, cell := range row {
-			d.cell(cell)
+			d.cell(cell, len(table.RowBands) != 0 && table.RowBands[index])
 		}
 		d.body.WriteString("</tr>")
 	}
 	d.body.WriteString("</tbody></table>")
 }
 
-func (d *Document) cell(cell document.Cell) {
+func (d *Document) cell(cell document.Cell, banded bool) {
 	d.body.WriteString("<td")
-	if cell.Tone == document.Difference || cell.Tone == document.Unavailable {
+	switch cell.Tone {
+	case document.Difference, document.Unavailable:
 		d.body.WriteString(` class="` + string(cell.Tone) + `"`)
+	default:
+		if banded {
+			d.body.WriteString(` class="band"`)
+		}
 	}
 	if cell.Bookmark != "" {
 		d.body.WriteString(` id="` + anchor(cell.Bookmark) + `"`)

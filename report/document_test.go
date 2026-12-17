@@ -132,3 +132,31 @@ func TestParagraphLayoutRejectsInvalidDistances(t *testing.T) {
 		}
 	}
 }
+
+func TestPortableTableBandsPreserveSemanticCellFills(t *testing.T) {
+	table := document.Table{
+		Headers: []string{"Object", "Value"}, Widths: []int{3000, 3000},
+		RowBands: []bool{false, false, true},
+		Rows: [][]document.Cell{
+			{{Text: "Object A"}, {Text: "one"}},
+			{{Text: "Object A"}, {Text: "two"}},
+			{{Text: "Object B"}, {Text: "three", Tone: document.Difference, TextColor: "B3261E"}},
+		},
+	}
+	var d Document
+	d.AddTable(table)
+	for _, want := range []string{
+		`<td>Object A</td><td>two</td>`,
+		`<td class="band">Object B</td><td class="difference"><span style="color:#B3261E">three</span></td>`,
+	} {
+		if !strings.Contains(d.body.String(), want) {
+			t.Fatalf("missing portable band or semantic fill: %s", want)
+		}
+	}
+	var invalid Document
+	table.RowBands = []bool{true}
+	invalid.AddTable(table)
+	if invalid.err == nil || invalid.body.Len() != 0 {
+		t.Fatal("invalid row band length reached the portable report")
+	}
+}
