@@ -22,7 +22,7 @@ func TestSourceRendersStructuredReport(t *testing.T) {
 		Headers: []string{"Property", "Result"}, Widths: []int{3500, 2500},
 		Rows: [][]document.Cell{{{Text: `<img src="file:///private"> & missing`}, {
 			LinkTarget: "Review", Runs: []document.CellRun{{Text: "Review"}, {Text: "!", TextColor: "FFB000"}},
-		}}},
+		}}, {{Text: "Other property"}, {Text: "Verified"}}},
 	})
 	d.CodeTable("Command", "check 'a < b'\nstatus")
 	markup := d.body.String()

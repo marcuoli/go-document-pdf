@@ -23,15 +23,19 @@ h1 { font-size: 15pt; } h2 { font-size: 11pt; } h3 { font-size: 10pt; }
 p { margin: 3pt 0 5pt; white-space: pre-wrap; } p.lead { page-break-after: avoid; }
 table { width: 100%; table-layout: fixed; border-collapse: collapse; margin-bottom: 8pt; font-size: 8pt; }
 th, td { border: 0.5pt solid #000; padding: 1pt 2.5pt; vertical-align: middle; white-space: pre-wrap; overflow-wrap: break-word; }
-th { color: #fff; background-color: #000; text-align: left; }
+th, .column-header { color: #fff; background-color: #000; text-align: left; }
+.column-header { font-weight: bold; }
 thead { display: table-header-group; }
+/* Keep the normal table spacing in the block; child margins can collapse. */
+.report-table-block { break-inside: avoid; padding-bottom: 8pt; }
+.report-table-block > table { margin-bottom: 0; }
 .code-line td { padding-top: 0; padding-bottom: 0; border-top: 0; border-bottom: 0; }
 a { color: #235865; }
 td.band { background-color: #` + document.RowBandFill + `; }
 td.difference { background-color: #fff0d6; } td.unavailable { background-color: #f2f2f2; }
 pre { margin: 0; white-space: pre-wrap; overflow-wrap: break-word; font-size: 8pt; }`
 
-const uniformTableHeaderStyle = `th { font-size: 8pt; }`
+const uniformTableHeaderStyle = `th, .column-header { font-size: 8pt; }`
 
 const portableCoverStyles = `@page { margin: 0; }
 body { margin: 0; font-family: "Times New Roman", serif; }

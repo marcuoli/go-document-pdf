@@ -239,17 +239,38 @@ func (d *Document) AddTable(table document.Table) {
 		}
 		width += float64(column)
 	}
+	headerTag, headerAttrs := "th", ""
+	singleRow := len(table.Rows) == 1
+	hasRows := len(table.Rows) != 0
+	if hasRows {
+		// Keep the table and following flow in sequence at a page boundary.
+		// The renderer permits an oversized block to split.
+		d.body.WriteString(`<div class="report-table-block">`)
+	}
+	if singleRow {
+		// The renderer repeats both thead and all-th rows. Here the header
+		// travels with the data row, so use column-header roles without
+		// triggering continuation header cloning at a page boundary.
+		headerTag, headerAttrs = "td", ` class="column-header" role="columnheader"`
+	}
 	fmt.Fprintf(&d.body, `<table style="width:%.2fpt`, width/20)
 	if table.FontSize != 0 {
 		fmt.Fprintf(&d.body, ";font-size:%.1fpt", float64(table.FontSize)/2)
 	}
-	d.body.WriteString(`"><thead><tr>`)
+	if singleRow {
+		d.body.WriteString(`"><tbody><tr>`)
+	} else {
+		d.body.WriteString(`"><thead><tr>`)
+	}
 	// The renderer resolves fixed-layout column hints from the first row.
 	for index, header := range table.Headers {
-		fmt.Fprintf(&d.body, `<th style="width:%.4f%%%s">%s</th>`,
-			100*float64(table.Widths[index])/width, headerSizeStyle, textHTML(header))
+		fmt.Fprintf(&d.body, `<%s%s style="width:%.4f%%%s">%s</%s>`, headerTag, headerAttrs,
+			100*float64(table.Widths[index])/width, headerSizeStyle, textHTML(header), headerTag)
 	}
-	d.body.WriteString("</tr></thead><tbody>")
+	d.body.WriteString("</tr>")
+	if !singleRow {
+		d.body.WriteString("</thead><tbody>")
+	}
 	for index, row := range table.Rows {
 		if len(row) != len(table.Headers) {
 			d.err = fmt.Errorf("PDF table row does not match its header")
@@ -262,6 +283,9 @@ func (d *Document) AddTable(table document.Table) {
 		d.body.WriteString("</tr>")
 	}
 	d.body.WriteString("</tbody></table>")
+	if hasRows {
+		d.body.WriteString("</div>")
+	}
 }
 
 func (d *Document) cell(cell document.Cell, banded bool) {

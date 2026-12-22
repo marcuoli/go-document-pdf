@@ -47,9 +47,9 @@ func TestUniformTableHeadersKeepBodySizes(t *testing.T) {
 			strings.Count(markup, ";font-size:15.0pt") != 2 || !strings.Contains(markup, "font-size:7.0pt;") {
 			t.Fatalf("header policy changed table body typography: %s", markup)
 		}
-		if !strings.Contains(markup, `<th style="width:100.0000%">Label</th>`) ||
-			!strings.Contains(markup, `<th style="width:25.0000%;font-size:6.0pt">Small &amp; scoped</th>`) ||
-			!strings.Contains(markup, `<th style="width:75.0000%;font-size:6.0pt">Second</th>`) ||
+		if !strings.Contains(markup, `<td class="column-header" role="columnheader" style="width:100.0000%">Label</td>`) ||
+			!strings.Contains(markup, `<td class="column-header" role="columnheader" style="width:25.0000%;font-size:6.0pt">Small &amp; scoped</td>`) ||
+			!strings.Contains(markup, `<td class="column-header" role="columnheader" style="width:75.0000%;font-size:6.0pt">Second</td>`) ||
 			strings.Count(markup, ";font-size:6.0pt") != 2 {
 			t.Fatalf("explicit header size changed the wrong headings: %s", markup)
 		}

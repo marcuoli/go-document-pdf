@@ -73,7 +73,11 @@ Call `UseUniformTableHeaders` before taking the source snapshot to retain
 standard 8-point headers when individual tables change their body sizes.
 For a regular table, set `document.Table.HeaderFontSize` to override just its
 headers. Sizes are in half-points, so `12` gives 6 points and `0` keeps the
-existing header sizing behavior.
+existing header sizing behavior. The renderer can move a short table as a
+unit at a page boundary. Tables with multiple body rows repeat their headers
+on continuation pages. A table with one body row uses a single header to
+avoid duplicate labels. If that row is taller than a page, later pages do
+not repeat the header.
 
 ```go
 var body report.Document
