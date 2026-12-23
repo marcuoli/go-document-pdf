@@ -132,6 +132,12 @@ Emoji for warnings, when the matching regular faces are embedded in the
 published DOCX. The portable PDF uses the warning glyph's outline and the
 report's text color. Missing faces use the renderer's default fonts.
 
+The circled information mark (ⓘ, U+24D8) uses the bundled regular face of
+[Noto Sans Symbols v2.003](https://github.com/notofonts/symbols/releases/tag/NotoSansSymbols-v2.003).
+It works offline and is staged only for renders that contain this mark.
+Include the [font copyright and SIL Open Font License](internal/reportfonts/noto/OFL.txt)
+when redistributing software that contains this font.
+
 PDFs omit automatic status ScreenTips. Word exports a private copy with those
 generated links removed, so the original DOCX keeps its ScreenTips. The PDF
 keeps its visible status symbols and authored navigation destinations.

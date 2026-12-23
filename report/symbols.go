@@ -11,10 +11,11 @@ import (
 )
 
 const (
-	symbolSpan = "<span data-pdf-mark=\"symbol\">"
-	emojiSpan  = "<span data-pdf-mark=\"warning\">"
-	symbolFont = "<span style=\"font-family:'" + reportfonts.Symbol + "'\">"
-	emojiFont  = "<span style=\"font-family:'" + reportfonts.Emoji + "'\">"
+	informationSpan = `<span style="font-family:'Noto Sans Symbols'">ⓘ</span>`
+	symbolSpan      = "<span data-pdf-mark=\"symbol\">"
+	emojiSpan       = "<span data-pdf-mark=\"warning\">"
+	symbolFont      = "<span style=\"font-family:'" + reportfonts.Symbol + "'\">"
+	emojiFont       = "<span style=\"font-family:'" + reportfonts.Emoji + "'\">"
 )
 
 var symbolMarks = func() string {
@@ -32,7 +33,7 @@ var reportMarks = func() *strings.Replacer {
 		text := string(symbol)
 		args = append(args, text, symbolSpan+text+"</span>")
 	}
-	args = append(args, "⚠️", emojiSpan+"⚠️</span>", "⚠", emojiSpan+"⚠</span>")
+	args = append(args, "ⓘ", informationSpan, "⚠️", emojiSpan+"⚠️</span>", "⚠", emojiSpan+"⚠</span>")
 	return strings.NewReplacer(args...)
 }()
 
@@ -46,8 +47,11 @@ func (s portableSource) Write(ctx context.Context, w io.Writer) error {
 		layout := s.layout
 		pages := slices.Clone(s.pages)
 		replace := markStyles(faces)
+		needsInformation := false
 		style := func(html []byte) []byte {
-			return []byte(replace.Replace(string(html)))
+			text := string(html)
+			needsInformation = needsInformation || strings.Contains(text, informationSpan)
+			return []byte(replace.Replace(text))
 		}
 		layout.CoverHTML = style(layout.CoverHTML)
 		layout.HeaderHTML = style(layout.HeaderHTML)
@@ -57,6 +61,12 @@ func (s portableSource) Write(ctx context.Context, w io.Writer) error {
 		}
 		for index := range pages {
 			pages[index].HTML = style(pages[index].HTML)
+		}
+		if needsInformation {
+			return reportfonts.WithInformationFont(ctx, func(dir string) error {
+				layout.FontPaths = append(layout.FontPaths, dir)
+				return htmlpdf.NewLayout(pages, layout).Write(ctx, w)
+			})
 		}
 		return htmlpdf.NewLayout(pages, layout).Write(ctx, w)
 	})
