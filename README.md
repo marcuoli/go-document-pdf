@@ -79,6 +79,15 @@ on continuation pages. A table with one body row uses a single header to
 avoid duplicate labels. If that row is taller than a page, later pages do
 not repeat the header.
 
+For grouped headings, supply `HeaderRows` instead of `Headers`. For example,
+use `{{Text: "Region", ColSpan: 2}}` as the first row and
+`{{Text: "City"}, {Text: "Population"}}` as the second. Set one width per
+leaf column, such as `Widths: []int{2000, 4000}`. Spanning labels are centered
+unless the cell specifies an alignment. Both rows repeat together for tables
+with multiple body rows. In headers and body rows, zero and one each cover
+one column. Omit placeholders after a span. Each row must cover the grid
+exactly or writing the report fails.
+
 ```go
 var body report.Document
 body.BookmarkNext("Summary")

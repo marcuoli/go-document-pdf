@@ -209,13 +209,19 @@ func (d *Document) UseUniformTableHeaders() {
 
 // AddTable renders the shared Word table data using its column widths in
 // twips. Cell text, colors, emphasis, tones and internal links are portable.
-// HeaderFontSize can override the header text size for this table.
+// Use Headers for plain labels or HeaderRows for a formatted header group.
+// ColSpan consumes adjacent widths without placeholders. HeaderFontSize
+// overrides the text size across the whole header group.
 // Invalid table dimensions or header sizes produce an error when the source is written.
 func (d *Document) AddTable(table document.Table) {
 	if d.err != nil {
 		return
 	}
-	if len(table.Headers) == 0 || len(table.Widths) != len(table.Headers) {
+	if (len(table.Headers) == 0) == (len(table.HeaderRows) == 0) {
+		d.err = fmt.Errorf("PDF table requires either Headers or HeaderRows")
+		return
+	}
+	if len(table.Widths) == 0 || (len(table.Headers) != 0 && len(table.Widths) != len(table.Headers)) {
 		d.err = fmt.Errorf("PDF table requires one width per column")
 		return
 	}
@@ -239,6 +245,14 @@ func (d *Document) AddTable(table document.Table) {
 		}
 		width += float64(column)
 	}
+	if err := validateSpans(table.HeaderRows, len(table.Widths), "header"); err != nil {
+		d.err = err
+		return
+	}
+	if err := validateSpans(table.Rows, len(table.Widths), "body"); err != nil {
+		d.err = err
+		return
+	}
 	headerTag, headerAttrs := "th", ""
 	singleRow := len(table.Rows) == 1
 	hasRows := len(table.Rows) != 0
@@ -258,24 +272,43 @@ func (d *Document) AddTable(table document.Table) {
 		fmt.Fprintf(&d.body, ";font-size:%.1fpt", float64(table.FontSize)/2)
 	}
 	if singleRow {
-		d.body.WriteString(`"><tbody><tr>`)
+		d.body.WriteString(`"><tbody>`)
 	} else {
-		d.body.WriteString(`"><thead><tr>`)
+		d.body.WriteString(`"><thead>`)
 	}
-	// The renderer resolves fixed-layout column hints from the first row.
-	for index, header := range table.Headers {
-		fmt.Fprintf(&d.body, `<%s%s style="width:%.4f%%%s">%s</%s>`, headerTag, headerAttrs,
-			100*float64(table.Widths[index])/width, headerSizeStyle, textHTML(header), headerTag)
+	if len(table.Headers) != 0 {
+		d.body.WriteString("<tr>")
+		for index, header := range table.Headers {
+			fmt.Fprintf(&d.body, `<%s%s style="width:%.4f%%%s">%s</%s>`, headerTag, headerAttrs,
+				100*float64(table.Widths[index])/width, headerSizeStyle, textHTML(header), headerTag)
+		}
+		d.body.WriteString("</tr>")
+	} else {
+		// The fixed-layout renderer reads widths only from unspanned cells
+		// in the first row. A zero-ink sizing row keeps unequal leaf widths
+		// independent even when a label spans them on every page.
+		d.body.WriteString(`<tr aria-hidden="true">`)
+		for _, w := range table.Widths {
+			fmt.Fprintf(&d.body, `<%s style="width:%.4f%%;padding:0;border:0;background:none"></%s>`, headerTag, 100*float64(w)/width, headerTag)
+		}
+		d.body.WriteString("</tr>")
+		for _, row := range table.HeaderRows {
+			d.body.WriteString("<tr>")
+			for _, cell := range row {
+				fmt.Fprintf(&d.body, "<%s%s", headerTag, headerAttrs)
+				if cell.ColSpan > 1 && cell.Alignment == "" {
+					cell.Alignment = "center"
+				}
+				d.cellContent(cell, strings.TrimPrefix(headerSizeStyle, ";"))
+				fmt.Fprintf(&d.body, "</%s>", headerTag)
+			}
+			d.body.WriteString("</tr>")
+		}
 	}
-	d.body.WriteString("</tr>")
 	if !singleRow {
 		d.body.WriteString("</thead><tbody>")
 	}
 	for index, row := range table.Rows {
-		if len(row) != len(table.Headers) {
-			d.err = fmt.Errorf("PDF table row does not match its header")
-			return
-		}
 		d.body.WriteString("<tr>")
 		for _, cell := range row {
 			d.cell(cell, len(table.RowBands) != 0 && table.RowBands[index])
@@ -288,6 +321,24 @@ func (d *Document) AddTable(table document.Table) {
 	}
 }
 
+func validateSpans(rows [][]document.Cell, columns int, section string) error {
+	for i, row := range rows {
+		remaining := columns
+		for _, cell := range row {
+			// Check against the remainder before subtracting, even for MaxInt.
+			span := max(1, cell.ColSpan)
+			if cell.ColSpan < 0 || span > remaining {
+				return fmt.Errorf("PDF table %s row %d has invalid column span %d", section, i+1, cell.ColSpan)
+			}
+			remaining -= span
+		}
+		if remaining != 0 {
+			return fmt.Errorf("PDF table %s row %d is missing %d columns", section, i+1, remaining)
+		}
+	}
+	return nil
+}
+
 func (d *Document) cell(cell document.Cell, banded bool) {
 	d.body.WriteString("<td")
 	switch cell.Tone {
@@ -298,12 +349,26 @@ func (d *Document) cell(cell document.Cell, banded bool) {
 			d.body.WriteString(` class="band"`)
 		}
 	}
+	d.cellContent(cell, "")
+	d.body.WriteString("</td>")
+}
+
+func (d *Document) cellContent(cell document.Cell, style string) {
+	if cell.ColSpan > 1 {
+		fmt.Fprintf(&d.body, ` colspan="%d"`, cell.ColSpan)
+	}
 	if cell.Bookmark != "" {
 		d.body.WriteString(` id="` + anchor(cell.Bookmark) + `"`)
 	}
 	switch cell.Alignment {
 	case "left", "center", "right", "justify":
-		d.body.WriteString(` style="text-align:` + cell.Alignment + `"`)
+		if style != "" {
+			style += ";"
+		}
+		style += "text-align:" + cell.Alignment
+	}
+	if style != "" {
+		d.body.WriteString(` style="` + style + `"`)
 	}
 	d.body.WriteString(">")
 	if cell.LinkTarget != "" {
@@ -328,7 +393,6 @@ func (d *Document) cell(cell document.Cell, banded bool) {
 	if cell.LinkTarget != "" {
 		d.body.WriteString("</a>")
 	}
-	d.body.WriteString("</td>")
 }
 
 func (d *Document) run(text, color string, italic bool) {
