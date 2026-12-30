@@ -88,6 +88,17 @@ with multiple body rows. In headers and body rows, zero and one each cover
 one column. Omit placeholders after a span. Each row must cover the grid
 exactly or writing the report fails.
 
+When a new headed section follows a regular table and its first regular
+table has multiple header and body rows, the section starts on a fresh
+page. This keeps its heading and introduction with the grouped table and
+prevents split header groups at the preceding page boundary. An explicit
+`PageBreak` already starts a fresh layout and does not add another break.
+
+After 120 or more regular table body rows since the last page break, the
+next heading starts a fresh page. This isolates the next section from
+late header placement on preceding continuation pages. Long tables still
+flow across as many pages as needed.
+
 ```go
 var body report.Document
 body.BookmarkNext("Summary")

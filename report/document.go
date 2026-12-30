@@ -17,6 +17,9 @@ type Document struct {
 	headings            []heading
 	body                strings.Builder
 	bodyParts           []string
+	tableInFlow         bool
+	sectionStart        int
+	flowRows            int
 	bookmarks           []string
 	uniformTableHeaders bool
 	maxParagraphIndent  int
@@ -46,6 +49,16 @@ func (d *Document) BookmarkNext(name string) {
 
 // Heading appends a level 1 to 6 heading and adds it to the document outline.
 func (d *Document) Heading(text string, level int) {
+	// Continuation headers are inserted after the renderer decides where a
+	// following table fits. In a long flow those shifts can split its header
+	// and trigger a second copy. Start the next section in a fresh layout
+	// after roughly two A4 pages of standard 8-point rows. Never split a table.
+	const maxFlowRows = 120
+	if d.flowRows >= maxFlowRows {
+		d.PageBreak()
+	} else if d.tableInFlow && d.sectionStart == 0 {
+		d.sectionStart = d.body.Len()
+	}
 	level = min(6, max(1, level))
 	id := fmt.Sprintf("portable-section-%d", len(d.headings)+1)
 	if len(d.bookmarks) == 0 {
@@ -62,7 +75,10 @@ func (d *Document) Heading(text string, level int) {
 func (d *Document) PageBreak() {
 	if d.body.Len() != 0 {
 		d.bodyParts = append(d.bodyParts, d.body.String())
+		d.flowRows = 0
 		d.body.Reset()
+		d.tableInFlow = false
+		d.sectionStart = 0
 	}
 }
 
@@ -253,7 +269,21 @@ func (d *Document) AddTable(table document.Table) {
 		d.err = err
 		return
 	}
+	// After a previous table, the renderer can strand one level of a
+	// repeating group at the page foot (#48). Start that section in a new
+	// layout, including its headings and introduction. Do not move a table
+	// away from an unheaded lead-in or add a break after an explicit one.
+	if d.sectionStart > 0 && len(table.HeaderRows) > 1 && len(table.Rows) > 1 {
+		body := d.body.String()
+		d.bodyParts = append(d.bodyParts, body[:d.sectionStart])
+		d.body.Reset()
+		d.body.WriteString(body[d.sectionStart:])
+		d.flowRows = 0
+	}
+	d.tableInFlow = true
+	d.sectionStart = 0
 	headerTag, headerAttrs := "th", ""
+	d.flowRows += len(table.Rows)
 	singleRow := len(table.Rows) == 1
 	hasRows := len(table.Rows) != 0
 	if hasRows {
@@ -284,12 +314,15 @@ func (d *Document) AddTable(table document.Table) {
 		}
 		d.body.WriteString("</tr>")
 	} else {
-		// The fixed-layout renderer reads widths only from unspanned cells
-		// in the first row. A zero-ink sizing row keeps unequal leaf widths
-		// independent even when a label spans them on every page.
+		// Fixed layout needs an unspanned first row for unequal leaf widths.
+		// An empty row is skipped during painting, leaving its operation range
+		// at zero. Repeating it can then clone the preceding report or overflow
+		// the page index (#48). A break marks the row as nonempty and the
+		// half-point padding gives it a paint range within the black header.
 		d.body.WriteString(`<tr aria-hidden="true">`)
 		for _, w := range table.Widths {
-			fmt.Fprintf(&d.body, `<%s style="width:%.4f%%;padding:0;border:0;background:none"></%s>`, headerTag, 100*float64(w)/width, headerTag)
+			fmt.Fprintf(&d.body, `<%s style="width:%.4f%%;padding:0.25pt 0;border:0;font-size:0.1pt;line-height:0.1pt;background-color:#000"><br></%s>`,
+				headerTag, 100*float64(w)/width, headerTag)
 		}
 		d.body.WriteString("</tr>")
 		for _, row := range table.HeaderRows {
